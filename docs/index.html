@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>금 프리미엄</title>
+<meta name="theme-color" content="#f9f9f7" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#0d0d0d" media="(prefers-color-scheme:dark)">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="금 프리미엄">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon-180.png">
+<style>
+:root{color-scheme:light;--bg:#f9f9f7;--card:#fcfcfb;--ink:#0b0b0b;--ink2:#52514e;--line:#e1e0d9;--base:#a3a29b;--series:#257de0;--warn:#d03b3b}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0d0d0d;--card:#1a1a19;--ink:#fff;--ink2:#c3c2b7;--line:#2c2c2a;--base:#6b6a64;--series:#338ced;--warn:#e66767}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;word-break:keep-all}
+main{max-width:640px;margin:auto;padding:calc(24px + env(safe-area-inset-top)) 16px 48px}h1{font-size:18px;margin:0 0 20px}h2{font-size:16px;margin:0}
+section{border-top:1px solid var(--line);padding:20px 0}.muted{color:var(--ink2);font-size:14px}
+#pct{font-size:64px;font-weight:700;line-height:1.1;letter-spacing:-.02em}#say{font-size:18px;margin:4px 0}
+#status:empty{display:none}#status{border-left:3px solid var(--warn);padding:4px 12px;margin-bottom:16px}
+dl{margin:0}dl div{display:flex;justify-content:space-between;gap:12px;padding:6px 0}dt small{display:block;color:var(--ink2);font-size:13px}dd{margin:0;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+button,input{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 14px}
+button{cursor:pointer}button[aria-pressed=true]{border-color:var(--ink);font-weight:600}input{width:88px}
+:focus-visible{outline:2px solid var(--series);outline-offset:2px}
+#chart{position:relative;margin-top:12px;touch-action:pan-y}svg{display:block;width:100%;height:220px}svg text{fill:var(--ink2);font-size:12px}
+#tip{position:absolute;top:0;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px;white-space:nowrap}
+.scroll{max-height:280px;overflow:auto}table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:6px 4px;border-bottom:1px solid var(--line)}th:first-child,td:first-child{text-align:left}summary{cursor:pointer;padding:10px 0}
+a{color:inherit;display:inline-flex;align-items:center;min-height:44px}</style></head><body><main>
+<h1>금 프리미엄</h1>
+<div id="status" role="status"></div>
+<div id="pct">–</div><div id="say">시세를 불러오는 중</div><p class="muted" id="when"></p>
+<section><dl>
+<div><dt>국내 금 <small id="krxd">KRX 금시장, 1g</small></dt><dd id="krx">–</dd></div>
+<div><dt>국제 금 환산가 <small>국제 금 × 환율 ÷ 31.1035</small></dt><dd id="fair">–</dd></div>
+<div><dt>국제 금 <small id="goldd">COMEX 선물, 1트로이온스</small></dt><dd id="gold">–</dd></div>
+<div><dt>원/달러 환율</dt><dd id="fx">–</dd></div></dl></section>
+<section><div class="row"><h2>프리미엄 추이</h2><div id="ranges"><button data-n="21">1개월</button> <button data-n="63">3개월</button> <button data-n="250">1년</button></div></div>
+<div id="chart"></div><p class="muted" id="stat"></p>
+<details><summary>표로 보기</summary><div class="scroll"><table><thead><tr><th>날짜</th><th>국내 (원/g)</th><th>환산가 (원/g)</th><th>프리미엄</th></tr></thead><tbody id="rows"></tbody></table></div></details></section>
+<section><h2>휴대폰 알람</h2><p id="amsg"></p><p class="muted">장이 열린 시간(평일 09:00~15:30)에 약 5분마다 확인합니다. GitHub 사정으로 더 늦어질 수 있습니다.</p>
+<div class="row" id="links" hidden><a id="edit">알람 기준 바꾸기</a><a id="runs">테스트 알람 보내기</a></div></section>
+</main><script>
+const $=id=>document.getElementById(id),won=n=>Math.round(n).toLocaleString('ko-KR')+'원';
+const pc=n=>{const r=Number(n.toFixed(2));return(r>0?'+':r<0?'−':'')+Math.abs(r).toFixed(2)+'%'};
+const at=t=>new Date(t).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
+let data,range=63;
+const owner=location.hostname.match(/^(.+)\.github\.io$/)?.[1],repo=location.pathname.split('/')[1];
+const src=owner?`https://raw.githubusercontent.com/${owner}/${repo}/data/data.json`:'data.json';
+if(owner){$('edit').href=`https://github.com/${owner}/${repo}/settings/variables/actions`;$('runs').href=`https://github.com/${owner}/${repo}/actions/workflows/check.yml`;$('links').hidden=false}
+const inHours=()=>{const k=new Date(Date.now()+9*36e5),m=k.getUTCHours()*60+k.getUTCMinutes();return k.getUTCDay()%6>0&&m>=570&&m<=930};
+async function load(){
+  try{const r=await fetch(src+'?t='+Math.floor(Date.now()/6e4),{cache:'no-store'});if(!r.ok)throw 0;data=await r.json();render();
+    const m=Math.round((Date.now()-data.fetchedAt)/6e4);$('status').textContent=inHours()&&m>20?`${m<120?m+'분':Math.round(m/60)+'시간'} 전 시세입니다. 휴장일이거나 자동 확인이 늦어지고 있습니다.`:'';
+  }catch{$('status').textContent='시세를 가져오지 못했습니다. 잠시 뒤 다시 시도합니다.';if(!data)$('say').textContent=''}
+}
+function render(){const p=data.premium,d=Math.abs(p.diff);
+  $('pct').textContent=pc(p.pct);$('say').textContent=`국내 금이 1g당 ${won(d)} ${p.diff>=0?'비쌉니다':'쌉니다'}`;
+  $('when').textContent=at(data.fetchedAt)+' 조회';
+  $('krx').textContent=won(data.krx.price);$('krxd').textContent=`KRX 금시장, 1g, ${data.krx.date} 기준`;
+  $('fair').textContent=won(p.fair);$('gold').textContent='$'+data.gold.price.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+  $('goldd').textContent=`COMEX 선물, 1트로이온스, ${at(data.gold.time)}`;$('fx').textContent=data.fx.price.toLocaleString('ko-KR',{maximumFractionDigits:2})+'원';const {lo,hi}=data.alert;$('amsg').textContent=lo==null&&hi==null?'알람 기준이 아직 없습니다.':[lo!=null&&lo+'% 이하',hi!=null&&hi+'% 이상'].filter(Boolean).join(' 또는 ')+'일 때 알립니다.';chart()}
+function chart(){
+  document.querySelectorAll('#ranges button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.n==range));
+  const h=data.history.slice(-range),box=$('chart');
+  if(h.length<2){box.textContent='추이를 그릴 데이터가 부족합니다.';$('stat').textContent='';$('rows').innerHTML='';return}
+  const W=box.clientWidth,H=220,L=44,R=8,T=12,B=24,v=h.map(x=>x.pct);let lo=Math.min(0,...v),hi=Math.max(0,...v);
+  const step=[.25,.5,1,2,5,10,20].find(s=>(hi-lo)/s<=5)||50;lo=Math.floor(lo/step)*step;hi=Math.ceil(hi/step)*step;if(lo===hi)hi+=step;
+  const x=i=>L+i*(W-L-R)/(h.length-1),y=n=>T+(hi-n)*(H-T-B)/(hi-lo);let g='';
+  for(let n=lo;n<=hi+1e-9;n+=step)g+=`<line x1="${L}" x2="${W-R}" y1="${y(n)}" y2="${y(n)}" stroke="var(${Math.abs(n)<1e-9?'--base':'--line'})"/><text x="${L-6}" y="${y(n)+4}" text-anchor="end">${+n.toFixed(2)}%</text>`;
+  box.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="일별 금 프리미엄 추이">${g}<text x="${L}" y="${H-4}">${h[0].date}</text><text x="${W-R}" y="${H-4}" text-anchor="end">${h.at(-1).date}</text><path d="M${h.map((d,i)=>x(i)+' '+y(d.pct)).join('L')}" fill="none" stroke="var(--series)" stroke-width="2" stroke-linejoin="round"/><g id="cur" visibility="hidden"><line y1="${T}" y2="${H-B}" stroke="var(--base)"/><circle r="5" fill="var(--series)" stroke="var(--bg)" stroke-width="2"/></g></svg><div id="tip" hidden></div>`;
+  box.onpointermove=e=>{const i=Math.max(0,Math.min(h.length-1,Math.round((e.clientX-box.getBoundingClientRect().left-L)/(W-L-R)*(h.length-1)))),c=$('cur'),t=$('tip');
+    c.setAttribute('visibility','visible');c.firstChild.setAttribute('x1',x(i));c.firstChild.setAttribute('x2',x(i));c.lastChild.setAttribute('cx',x(i));c.lastChild.setAttribute('cy',y(h[i].pct));
+    t.hidden=false;t.textContent=`${h[i].date}  ${pc(h[i].pct)}`;t.style.left=Math.max(0,Math.min(W-t.offsetWidth,x(i)-t.offsetWidth/2))+'px'};
+  box.onpointerleave=()=>{$('cur').setAttribute('visibility','hidden');$('tip').hidden=true};
+  $('stat').textContent=`이 기간 평균 ${pc(v.reduce((a,b)=>a+b)/v.length)}, 최저 ${pc(Math.min(...v))}, 최고 ${pc(Math.max(...v))}`;
+  $('rows').innerHTML=[...h].reverse().map(d=>`<tr><td>${d.date}</td><td>${Math.round(d.krx).toLocaleString()}</td><td>${Math.round(d.fair).toLocaleString()}</td><td>${pc(d.pct)}</td></tr>`).join('')}
+$('ranges').onclick=e=>{if(e.target.dataset.n&&data){range=+e.target.dataset.n;chart()}};
+addEventListener('resize',()=>data&&chart());load();setInterval(load,60000);document.addEventListener('visibilitychange',()=>document.hidden||load());
+</script></body></html>
